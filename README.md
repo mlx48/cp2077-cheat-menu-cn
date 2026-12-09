@@ -1,0 +1,196 @@
+# 赛博朋克 2077 中文作弊菜单（含「大卫夹克」一键获取）
+
+暂停菜单里的全中文作弊面板，基于 [RED Cheat Menu 2](https://www.nexusmods.com/cyberpunk2077/mods/30063) v1.2.0 汉化并扩展。
+纯 Redscript 实现，**不依赖 CET、不依赖 RED4ext**，Windows 与 macOS 都能用。
+
+> **仅供学习与个人单机娱乐使用。** 请勿用于任何联机、排行榜或商业场景；使用作弊功能可能影响成就与存档体验，请自行备份存档。
+
+---
+
+## 这个版本做了什么
+
+| 项目 | 说明 |
+| --- | --- |
+| 界面汉化 | 面板标题、全部开关、倍率项、按钮、提示文案改为中文 |
+| 新增「大卫夹克」按钮 | 一键把《边缘行者》联动的大卫·马丁内斯黄夹克放进背包，不用做「边缘之外」支线 |
+| 发放结果真实校验 | 发放后读取背包实际数量确认成功，避免「提示成功但东西没来」 |
+| 已验证游戏版本 | 2.51（build 5832355，macOS） |
+
+原模组的全部功能都保留：无限生命 / 弹药 / RAM、超级潜行、穿墙飞行、快速破解光环、时间与倍率调节、加钱加组件加属性点等。
+
+---
+
+## 安装
+
+### 前置：redscript
+
+本作任何 `.reds` 脚本都需要 redscript 编译器。
+
+- **Windows**：用 Vortex 安装 [redscript](https://www.nexusmods.com/cyberpunk2077/mods/1511) 即可。
+- **macOS**：按 [REDmodding 官方 macOS 教程](https://wiki.redmodding.org/cyberpunk-2077-modding/for-mod-users/users-modding-cyberpunk-2077/modding-on-macos) 装好 redscript，确认游戏目录下存在 `engine/tools/scc`。
+
+### 放置脚本
+
+把本仓库的 `REDCheatMenu2.reds` 复制到：
+
+```
+<游戏目录>/r6/scripts/REDCheatMenu2.reds
+```
+
+macOS 上 `<游戏目录>` 通常是：
+
+```
+~/Library/Application Support/Steam/steamapps/common/Cyberpunk 2077
+```
+
+如果游戏装在外置硬盘的 Steam 库，就是那个库下的 `steamapps/common/Cyberpunk 2077`。
+
+**只放这一个文件即可**，不要同时装原版 RED Cheat Menu 2，否则会重复定义、编译报错。
+
+### 编译
+
+装好 redscript 后，Steam 正常启动游戏时会自动编译。也可以手动编译确认没有报错：
+
+```bash
+cd "<游戏目录>"
+./engine/tools/scc -compile ./r6/scripts
+```
+
+看到 `Compilation complete` 就是成功。日志在 `r6/logs/redscript_rCURRENT.log`。
+
+### macOS 额外一步：必须走 mod 启动器
+
+macOS 版从 Steam 直接点「开始游戏」加载的是**原版脚本缓存**，mod 不会生效。需要用启动脚本：
+
+```bash
+cd "<游戏目录>"
+./launch_modded.sh
+```
+
+本仓库 `scripts/launch_modded.sh` 是一份可直接用的模板，复制到游戏根目录并赋可执行权限：
+
+```bash
+cp scripts/launch_modded.sh "<游戏目录>/launch_modded.sh"
+chmod +x "<游戏目录>/launch_modded.sh"
+```
+
+它做三件事：编译 `r6/scripts` → 跑 `inputloader.pl` → 启动游戏本体。
+
+另外 macOS 建议把 `engine/tools/inputloader.pl` 换成原模组页面提供的修正版，否则部分输入映射会失效。
+
+---
+
+## 使用
+
+进游戏读档后按**暂停**，右侧就是中文作弊面板。
+
+### 一键拿大卫夹克
+
+点面板下方的 **「大卫夹克」** 按钮：
+
+- 提示 **「夹克已入手！」** → 已进背包，在物品栏的服装分类里，直接穿上
+- 提示 **「未找到夹克记录」** → 说明当前游戏版本里这件物品的记录名又变了，见下文排查
+
+2.0 之后服装是纯外观，没有数值加成，这件夹克的价值在收藏。
+
+### 手动给任意物品
+
+面板底部输入框填物品 ID，点 **「给予物品」**。
+
+**不要带 `Items.` 前缀**，菜单会自动补上。例如：
+
+| 想输入的内容 | 实际发放 |
+| --- | --- |
+| `MQ049_martinez_jacket` | 大卫的夹克 |
+| `Preset_Carnage_Edgerunners` | 丽贝卡的「 guts 」霰弹枪 |
+| `money` | 欧元 |
+
+### 其余功能
+
+开关类直接点，倍率类用 `+` / `-` 调整，通缉等级可锁定在默认 / 关闭 / 1–5 级。穿墙飞行是**快速连按两次跳跃**进入或退出。
+
+---
+
+## 「大卫夹克」的实现与坑
+
+这部分值得单独说明，因为踩坑过程本身就是个通用的排查方法。
+
+### 坑 1：`TDBID.IsValid` 不代表物品存在
+
+原版「给予物品」的判断是：
+
+```redscript
+let itemID = ItemID.FromTDBID(TDBID.Create("Items." + txt));
+let valid = TDBID.IsValid(ItemID.GetTDBID(itemID));
+```
+
+`TDBID.IsValid` 只校验 **ID 本身格式是否合法**，不检查 TweakDB 里是否真有这条记录。
+所以填一个格式正确但不存在的名字，它照样返回 true、照样提示成功，而背包里什么都没有。
+
+本版本的按钮改成**发放后查背包实际数量**：
+
+```redscript
+ts.GiveItem(player, itemID, 1);
+if ts.GetItemQuantity(player, itemID) > 0 {
+  found = candidates[i];   // 只有真的拿到了才算成功
+  break;
+}
+```
+
+### 坑 2：网上流传的 ID 不一定对应当前版本
+
+- `Items.Jacket_21_edgerunners_01` —— 从游戏外观名 `t2_jacket_21_edgerunners_01_` 反推出来的，**2.51 里不存在**
+- `Items.MQ049_martinez_jacket` —— 1.6 时代的老代码，**2.51 里依然有效**，这才是正确答案
+
+### 离线校验物品 ID 是否存在的方法
+
+TweakDB 用 **CRC32** 作为记录名哈希。可以直接在 `r6/cache/tweakdb.bin` 里搜这个名字的 CRC32 小端字节序，命中即存在：
+
+```python
+import zlib, struct
+
+data = open('r6/cache/tweakdb.bin', 'rb').read()
+
+def exists(name: str) -> int:
+    return data.count(struct.pack('<I', zlib.crc32(name.encode()) & 0xFFFFFFFF))
+
+print(exists('Items.MQ049_martinez_jacket'))        # 3  → 存在
+print(exists('Items.Jacket_21_edgerunners_01'))     # 0  → 不存在
+print(exists('Items.Pants_21_basic_01'))            # 3  → 存在（已知有效，作对照）
+print(exists('Items.Totally_Bogus_Name_XYZ'))       # 0  → 不存在（阴性对照）
+```
+
+注意：**名字字符串在 `tweakdb.bin` 里搜不到，不代表记录不存在**。只被任务奖励引用、不出现在商店或掉落表里的物品，其记录名只以哈希形式存储，字符串池里没有。所以直接 grep 字符串会误判，必须走哈希。
+
+按钮内置了一串候选名并按顺序尝试，配合上面的真实数量校验，版本改名时也能自动落到正确的那个。
+
+---
+
+## 兼容性
+
+- 已在 **2.51 / macOS / Apple Silicon** 上编译通过并实机验证
+- 脚本共 hook 一百余个游戏方法与字段，游戏小版本更新后建议重新跑一次 `scc -compile` 确认没有 API 变动
+- 与同样修改暂停菜单的模组（如旧版 MenuMod、Debug and Cheat）冲突，只能留一个
+
+## 常见问题
+
+**面板没出现**
+macOS 八成是从 Steam 直接启动的，改用 `launch_modded.sh`。Windows 检查 redscript 是否装好、`r6/logs` 里有没有编译报错。
+
+**点了按钮提示成功但背包没有**
+你用的是原版脚本。本版本已修掉这个问题，确认覆盖的是本仓库的 `REDCheatMenu2.reds`。
+
+**编译报错 duplicate / already defined**
+同时装了原版和本版，删掉其中一个。
+
+**游戏更新后 mod 失效**
+更新会覆盖 `r6/cache/final.redscripts`，重新编译一次即可；旧缓存会自动备份为 `final.redscripts.bk`。
+
+---
+
+## 致谢与许可
+
+- 原模组 **RED Cheat Menu 2** 作者 **usarandom**，项目页 <https://www.nexusmods.com/cyberpunk2077/mods/30063>。作者在权限说明中写的是「Do whatever, have fun!」，本仓库据此进行汉化与功能扩展，原始版权归原作者所有。
+- 感谢 redscript 与 REDmodding 社区，特别是 Mac 平台的模组支持文档。
+- 本仓库的汉化文本、「大卫夹克」按钮与校验逻辑为附加改动，同样仅供学习使用。
+- 《赛博朋克 2077》《边缘行者》相关名称与素材版权归 CD PROJEKT RED 及相关权利人所有。
