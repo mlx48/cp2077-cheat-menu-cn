@@ -96,7 +96,72 @@ private func OnCustomBtn2(player: ref<PlayerPuppet>, game: GameInstance) -> Void
 
 @addMethod(PauseMenuGameController)
 private func OnCustomBtn3(player: ref<PlayerPuppet>, game: GameInstance) -> Void {
-  // TODO: fill me in
+  // 全部智能武器（自带锁定追踪）一键发放。
+  // 每把枪一组候选记录名，组内命中任意一个就算这把到手。
+  // TryGiveItemCandidates 会回查背包实际数量，候选名写错也不会误报成到手。
+  let total: Int32 = 0;
+  let got: array<String>;
+  let miss: array<String>;
+
+  // 1) 斯基皮 —— 不朽智能手枪，会说话那支
+  let c1: array<String>;
+  ArrayPush(c1, "Items.Preset_Yukimura_Skippy");
+  ArrayPush(c1, "Items.mq007_skippy");
+  if NotEquals(this.TryGiveItemCandidates(player, game, c1), "") { ArrayPush(got, "斯基皮"); total += 1; } else { ArrayPush(miss, "斯基皮"); }
+
+  // 2) 源次郎 —— 不朽智能手枪，4 连发 / 6 目标（内部记录名未确认，逐个试）
+  let c2: array<String>;
+  ArrayPush(c2, "Items.Preset_Yukimura_Genjiroh");
+  ArrayPush(c2, "Items.Preset_Yukimura_Genjiro");
+  ArrayPush(c2, "Items.mq019_yukimura_genjiroh");
+  ArrayPush(c2, "Items.Yukimura_Genjiroh");
+  if NotEquals(this.TryGiveItemCandidates(player, game, c2), "") { ArrayPush(got, "源次郎"); total += 1; } else { ArrayPush(miss, "源次郎"); }
+
+  // 3) 应龙 —— 不朽智能冲锋枪
+  let c3: array<String>;
+  ArrayPush(c3, "Items.Preset_Dian_Yinglong");
+  ArrayPush(c3, "Items.Preset_Dian_Default");
+  if NotEquals(this.TryGiveItemCandidates(player, game, c3), "") { ArrayPush(got, "应龙"); total += 1; } else { ArrayPush(miss, "应龙"); }
+
+  // 4) 试作型信玄 Mk V —— 不朽智能冲锋枪，爆炸弹
+  let c4: array<String>;
+  ArrayPush(c4, "Items.Preset_Shingen_Prototype");
+  ArrayPush(c4, "Items.Preset_Shingen_Default");
+  if NotEquals(this.TryGiveItemCandidates(player, game, c4), "") { ArrayPush(got, "信玄Mk5"); total += 1; } else { ArrayPush(miss, "信玄Mk5"); }
+
+  // 5) 分则能成 —— 不朽智能突击步枪，5 目标
+  let c5: array<String>;
+  ArrayPush(c5, "Items.Preset_Sidewinder_Divided");
+  ArrayPush(c5, "Items.Preset_Sidewinder_Default");
+  if NotEquals(this.TryGiveItemCandidates(player, game, c5), "") { ArrayPush(got, "分则能成"); total += 1; } else { ArrayPush(miss, "分则能成"); }
+
+  // 6) 八星冲 —— 不朽智能霰弹枪，逐颗弹丸追踪
+  let c6: array<String>;
+  ArrayPush(c6, "Items.Preset_Zhuo_Eight_Star");
+  ArrayPush(c6, "Items.Preset_Zhuo_Default");
+  if NotEquals(this.TryGiveItemCandidates(player, game, c6), "") { ArrayPush(got, "八星冲"); total += 1; } else { ArrayPush(miss, "八星冲"); }
+
+  // 7) 赫拉克勒斯 3AX —— 智能突击步枪（仅在往日之影数据里）
+  let c7: array<String>;
+  ArrayPush(c7, "Items.Preset_Hercules_Prototype");
+  if NotEquals(this.TryGiveItemCandidates(player, game, c7), "") { ArrayPush(got, "赫拉克勒斯3AX"); total += 1; } else { ArrayPush(miss, "赫拉克勒斯3AX"); }
+
+  // 8) 阿修罗 —— 唯一智能狙击步枪
+  let c8: array<String>;
+  ArrayPush(c8, "Items.Preset_Ashura_Default");
+  if NotEquals(this.TryGiveItemCandidates(player, game, c8), "") { ArrayPush(got, "阿修罗"); total += 1; } else { ArrayPush(miss, "阿修罗"); }
+
+  let detail: String = "";
+  let i: Int32 = 0;
+  while i < ArraySize(got) { detail = detail + got[i] + " "; i += 1; }
+  i = 0;
+  while i < ArraySize(miss) { detail = detail + "/ 缺：" + miss[i] + " "; i += 1; }
+
+  if total > 0 {
+    this.ShowItemGiveStatus(detail, "智能武器 +" + IntToString(total) + " 把", "一把都没发放成功");
+  } else {
+    this.ShowItemGiveStatus("", "", "智能武器记录全部无效");
+  }
 }
 
 @addMethod(PauseMenuGameController)
@@ -195,7 +260,7 @@ private func GetEnglishCheatString(key: CName) -> String {
     // Custom buttons
     case n"CustomBtn1":         return "大卫夹克";
     case n"CustomBtn2":         return "丽贝卡霰弹枪";
-    case n"CustomBtn3":         return "自定义按钮 3";
+    case n"CustomBtn3":         return "全部智能武器";
     case n"CustomBtn4":         return "自定义按钮 4";
     case n"CustomBtn5":         return "自定义按钮 5";
     // Input row
