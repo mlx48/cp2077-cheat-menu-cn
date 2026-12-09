@@ -151,6 +151,23 @@ private func OnCustomBtn3(player: ref<PlayerPuppet>, game: GameInstance) -> Void
   ArrayPush(c8, "Items.Preset_Ashura_Default");
   if NotEquals(this.TryGiveItemCandidates(player, game, c8), "") { ArrayPush(got, "阿修罗"); total += 1; } else { ArrayPush(miss, "阿修罗"); }
 
+  // 9) 智能连接义体（顶级）—— 没有它智能枪不锁定
+  let c9: array<String>;
+  ArrayPush(c9, "Items.AdvancedSmartLinkLegendaryPlusPlus");
+  ArrayPush(c9, "Items.AdvancedSmartLinkLegendaryPlus");
+  ArrayPush(c9, "Items.AdvancedSmartLinkLegendary");
+  if NotEquals(this.TryGiveItemCandidates(player, game, c9), "") { ArrayPush(got, "智能连接·顶"); total += 1; } else { ArrayPush(miss, "智能连接·顶"); }
+
+  // 10) 智能连接义体（低阶备用）—— 顶级的义体容量装不下时用这个
+  let c10: array<String>;
+  ArrayPush(c10, "Items.AdvancedSmartLinkEpicPlus");
+  ArrayPush(c10, "Items.AdvancedSmartLinkEpic");
+  ArrayPush(c10, "Items.AdvancedSmartLinkRarePlus");
+  ArrayPush(c10, "Items.AdvancedSmartLinkRare");
+  ArrayPush(c10, "Items.AdvancedSmartLinkUncommonPlus");
+  ArrayPush(c10, "Items.AdvancedSmartLinkUncommon");
+  if NotEquals(this.TryGiveItemCandidates(player, game, c10), "") { ArrayPush(got, "智能连接·低"); total += 1; } else { ArrayPush(miss, "智能连接·低"); }
+
   let detail: String = "";
   let i: Int32 = 0;
   while i < ArraySize(got) { detail = detail + got[i] + " "; i += 1; }
@@ -158,7 +175,7 @@ private func OnCustomBtn3(player: ref<PlayerPuppet>, game: GameInstance) -> Void
   while i < ArraySize(miss) { detail = detail + "/ 缺：" + miss[i] + " "; i += 1; }
 
   if total > 0 {
-    this.ShowItemGiveStatus(detail, "智能武器 +" + IntToString(total) + " 把", "一把都没发放成功");
+    this.ShowItemGiveStatus(detail, "套装 +" + IntToString(total) + " 件", "一件都没发放成功");
   } else {
     this.ShowItemGiveStatus("", "", "智能武器记录全部无效");
   }
@@ -260,7 +277,7 @@ private func GetEnglishCheatString(key: CName) -> String {
     // Custom buttons
     case n"CustomBtn1":         return "大卫夹克";
     case n"CustomBtn2":         return "丽贝卡霰弹枪";
-    case n"CustomBtn3":         return "全部智能武器";
+    case n"CustomBtn3":         return "智能武器套装";
     case n"CustomBtn4":         return "自定义按钮 4";
     case n"CustomBtn5":         return "自定义按钮 5";
     // Input row
