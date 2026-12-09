@@ -5,13 +5,59 @@
 // Each is called when the corresponding button in the menu is pressed.
 // You can fill them in with whatever custom functionality you want.
 
+// 依次尝试候选记录名，发放后用背包实际数量确认真的到手。
+// 返回真正发放成功的记录名；全部失败返回空串。
+@addMethod(PauseMenuGameController)
+private func TryGiveItemCandidates(player: ref<PlayerPuppet>, game: GameInstance, candidates: array<String>) -> String {
+  let ts = GameInstance.GetTransactionSystem(game);
+  if !IsDefined(ts) || !IsDefined(player) { return ""; }
+  let i: Int32 = 0;
+  while i < ArraySize(candidates) {
+    let tdb = TDBID.Create(candidates[i]);
+    if TDBID.IsValid(tdb) {
+      let itemID = ItemID.FromTDBID(tdb);
+      ts.GiveItem(player, itemID, 1);
+      // IsValid 只校验 TDBID 格式，不保证记录真实存在；必须查实际数量。
+      if ts.GetItemQuantity(player, itemID) > 0 {
+        return candidates[i];
+      }
+    }
+    i += 1;
+  }
+  return "";
+}
+
+// 把发放结果显示在输入行的状态提示上。
+@addMethod(PauseMenuGameController)
+private func ShowItemGiveStatus(found: String, okText: String, errText: String) -> Void {
+  if IsDefined(this.m_statusAnim) { this.m_statusAnim.Stop(); }
+  if IsDefined(this.m_tooltipName) {
+    if NotEquals(found, "") {
+      REDCheatTheme.StatusOk(this.m_tooltipName);
+      this.m_tooltipName.SetText(okText);
+    } else {
+      REDCheatTheme.StatusErr(this.m_tooltipName);
+      this.m_tooltipName.SetText(errText);
+    }
+  }
+  if IsDefined(this.m_tooltipDesc) {
+    this.m_tooltipDesc.SetText(NotEquals(found, "") ? found : "候选 ID 全部无效");
+  }
+  if IsDefined(this.m_tooltipPanel) {
+    this.m_tooltipPanel.SetOpacity(1.0);
+    let animDef = new inkAnimDef();
+    let hold = new inkAnimTransparency();
+    hold.SetStartTransparency(1.0); hold.SetEndTransparency(1.0);
+    hold.SetStartDelay(4.0); hold.SetDuration(0.01);
+    animDef.AddInterpolator(hold);
+    this.m_statusAnim = this.m_tooltipPanel.PlayAnimation(animDef);
+    this.m_statusAnim.RegisterToCallback(inkanimEventType.OnFinish, this, n"OnGiveBtnFlashDone");
+  }
+}
+
 @addMethod(PauseMenuGameController)
 private func OnCustomBtn1(player: ref<PlayerPuppet>, game: GameInstance) -> Void {
   // 大卫·马丁内斯的夹克（边缘行者联动）。
-  // 逐个试候选 TDBID，命中第一个有效记录就发放，避免版本改名导致写死 ID 失效。
-  let ts = GameInstance.GetTransactionSystem(game);
-  if !IsDefined(ts) || !IsDefined(player) { return; }
-
   let candidates: array<String>;
   ArrayPush(candidates, "Items.MQ049_martinez_jacket");
   ArrayPush(candidates, "Items.Jacket_21_edgerunners_01");
@@ -33,51 +79,19 @@ private func OnCustomBtn1(player: ref<PlayerPuppet>, game: GameInstance) -> Void
     k += 1;
   }
 
-  let found: String = "";
-  let i: Int32 = 0;
-  while i < ArraySize(candidates) {
-    let tdb = TDBID.Create(candidates[i]);
-    if TDBID.IsValid(tdb) {
-      let itemID = ItemID.FromTDBID(tdb);
-      ts.GiveItem(player, itemID, 1);
-      // IsValid 只校验 TDBID 格式，不保证记录真实存在；
-      // 用背包实际数量确认真的发放成功，否则继续试下一个候选。
-      if ts.GetItemQuantity(player, itemID) > 0 {
-        found = candidates[i];
-        break;
-      }
-    }
-    i += 1;
-  }
-
-  if IsDefined(this.m_statusAnim) { this.m_statusAnim.Stop(); }
-  if IsDefined(this.m_tooltipName) {
-    if NotEquals(found, "") {
-      REDCheatTheme.StatusOk(this.m_tooltipName);
-      this.m_tooltipName.SetText("夹克已入手！");
-    } else {
-      REDCheatTheme.StatusErr(this.m_tooltipName);
-      this.m_tooltipName.SetText("未找到夹克记录");
-    }
-  }
-  if IsDefined(this.m_tooltipDesc) {
-    this.m_tooltipDesc.SetText(NotEquals(found, "") ? found : "候选 ID 全部无效");
-  }
-  if IsDefined(this.m_tooltipPanel) {
-    this.m_tooltipPanel.SetOpacity(1.0);
-    let animDef = new inkAnimDef();
-    let hold = new inkAnimTransparency();
-    hold.SetStartTransparency(1.0); hold.SetEndTransparency(1.0);
-    hold.SetStartDelay(4.0); hold.SetDuration(0.01);
-    animDef.AddInterpolator(hold);
-    this.m_statusAnim = this.m_tooltipPanel.PlayAnimation(animDef);
-    this.m_statusAnim.RegisterToCallback(inkanimEventType.OnFinish, this, n"OnGiveBtnFlashDone");
-  }
+  this.ShowItemGiveStatus(this.TryGiveItemCandidates(player, game, candidates), "夹克已入手！", "未找到夹克记录");
 }
 
 @addMethod(PauseMenuGameController)
 private func OnCustomBtn2(player: ref<PlayerPuppet>, game: GameInstance) -> Void {
-  // TODO: fill me in
+  // 丽贝卡的霰弹枪「Guts」（边缘行者联动）。
+  let candidates: array<String>;
+  ArrayPush(candidates, "Items.Preset_Carnage_Edgerunners");
+  ArrayPush(candidates, "Items.Preset_Carnage_Edgerunner");
+  ArrayPush(candidates, "Items.MQ049_rebecca_shotgun");
+  ArrayPush(candidates, "Items.Preset_Carnage_Rebecca");
+
+  this.ShowItemGiveStatus(this.TryGiveItemCandidates(player, game, candidates), "霰弹枪已入手！", "未找到霰弹枪记录");
 }
 
 @addMethod(PauseMenuGameController)
@@ -180,7 +194,7 @@ private func GetEnglishCheatString(key: CName) -> String {
     case n"SkillENBtn":         return "+5 工程师";
     // Custom buttons
     case n"CustomBtn1":         return "大卫夹克";
-    case n"CustomBtn2":         return "自定义按钮 2";
+    case n"CustomBtn2":         return "丽贝卡霰弹枪";
     case n"CustomBtn3":         return "自定义按钮 3";
     case n"CustomBtn4":         return "自定义按钮 4";
     case n"CustomBtn5":         return "自定义按钮 5";
