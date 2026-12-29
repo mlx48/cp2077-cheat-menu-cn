@@ -183,7 +183,35 @@ private func OnCustomBtn3(player: ref<PlayerPuppet>, game: GameInstance) -> Void
 
 @addMethod(PauseMenuGameController)
 private func OnCustomBtn4(player: ref<PlayerPuppet>, game: GameInstance) -> Void {
-  // TODO: fill me in
+  // 一键黑墙武器：厄瑞玻斯（冲锋枪）+ 军用科技篇章 6 型（黑墙网关接入仓）。
+  // 正常流程两件共用同一个「行为系统组件」，只能二选一；这里直接各发一件绕过限制。
+  let total: Int32 = 0;
+  let got: array<String>;
+  let miss: array<String>;
+
+  // 1) 厄瑞玻斯 —— 不朽动能冲锋枪，弹药掺黑墙能量，残血斩杀
+  let c1: array<String>;
+  ArrayPush(c1, "Items.Preset_Borg4a_HauntedGun");
+  if NotEquals(this.TryGiveItemCandidates(player, game, c1), "") { ArrayPush(got, "厄瑞玻斯"); total += 1; } else { ArrayPush(miss, "厄瑞玻斯"); }
+
+  // 2) 军用科技篇章 6 型 —— 黑墙网关接入仓，优先发最高的 5++ 档
+  let c2: array<String>;
+  ArrayPush(c2, "Items.HauntedCyberdeck_LegendaryPlusPlus");
+  ArrayPush(c2, "Items.HauntedCyberdeck_LegendaryPlus");
+  ArrayPush(c2, "Items.HauntedCyberdeck_Legendary");
+  if NotEquals(this.TryGiveItemCandidates(player, game, c2), "") { ArrayPush(got, "黑墙接入仓"); total += 1; } else { ArrayPush(miss, "黑墙接入仓"); }
+
+  let detail: String = "";
+  let i: Int32 = 0;
+  while i < ArraySize(got) { detail = detail + got[i] + " "; i += 1; }
+  i = 0;
+  while i < ArraySize(miss) { detail = detail + "/ 缺：" + miss[i] + " "; i += 1; }
+
+  if total > 0 {
+    this.ShowItemGiveStatus(detail + "（接入仓到义体医生处安装，会顶掉当前操作系统）", "黑墙武器 +" + IntToString(total) + " 件", "发放失败");
+  } else {
+    this.ShowItemGiveStatus("", "", "黑墙记录全部无效");
+  }
 }
 
 @addMethod(PauseMenuGameController)
@@ -278,7 +306,7 @@ private func GetEnglishCheatString(key: CName) -> String {
     case n"CustomBtn1":         return "大卫夹克";
     case n"CustomBtn2":         return "丽贝卡霰弹枪";
     case n"CustomBtn3":         return "智能武器套装";
-    case n"CustomBtn4":         return "自定义按钮 4";
+    case n"CustomBtn4":         return "一键黑墙武器";
     case n"CustomBtn5":         return "自定义按钮 5";
     // Input row
     case n"ClearInputBtn":      return "X";
