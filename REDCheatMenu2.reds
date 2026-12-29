@@ -216,7 +216,142 @@ private func OnCustomBtn4(player: ref<PlayerPuppet>, game: GameInstance) -> Void
 
 @addMethod(PauseMenuGameController)
 private func OnCustomBtn5(player: ref<PlayerPuppet>, game: GameInstance) -> Void {
-  // TODO: fill me in
+  // 一键满配：等级 / 街头声望 / 五项技能 / 属性点 / 专长点 / 遗物点 / 义体容量，
+  // 外加随机发放一批顶级改装部件。
+  // 全程不碰任何义体槽：智能连接（自动瞄准）与篇章 6 型（黑墙接入仓）原样保留。
+  let ts = GameInstance.GetTransactionSystem(game);
+  if !IsDefined(ts) || !IsDefined(player) { return; }
+  let devData = PlayerDevelopmentSystem.GetInstance(player).GetDevelopmentData(player);
+  if !IsDefined(devData) { return; }
+
+  // 1) 等级与街头声望：循环吃到上限。已满时 GetRemainingExpForLevelUp 返回 0，等于空转
+  let up = 0;
+  while up < 30 {
+    devData.AddExperience(devData.GetRemainingExpForLevelUp(gamedataProficiencyType.Level), gamedataProficiencyType.Level, telemetryLevelGainReason.Gameplay, false);
+    devData.AddExperience(devData.GetRemainingExpForLevelUp(gamedataProficiencyType.StreetCred), gamedataProficiencyType.StreetCred, telemetryLevelGainReason.Gameplay, false);
+    up += 1;
+  }
+
+  // 2) 五项技能各自拉满（每轮 +1 级，重复到上限）
+  let skills: array<gamedataProficiencyType>;
+  ArrayPush(skills, gamedataProficiencyType.CoolSkill);
+  ArrayPush(skills, gamedataProficiencyType.IntelligenceSkill);
+  ArrayPush(skills, gamedataProficiencyType.ReflexesSkill);
+  ArrayPush(skills, gamedataProficiencyType.StrengthSkill);
+  ArrayPush(skills, gamedataProficiencyType.TechnicalAbilitySkill);
+  let si = 0;
+  while si < ArraySize(skills) {
+    let r = 0;
+    while r < 6 {
+      devData.AddExperience(devData.GetRemainingExpForLevelUp(skills[si]), skills[si], telemetryLevelGainReason.Gameplay, false);
+      r += 1;
+    }
+    si += 1;
+  }
+
+  // 3) 点数：五项属性 3→20 共需 85 点，给 95 留余量；专长树全点约需 120；遗物 15 足够点满
+  devData.AddDevelopmentPoints(95, gamedataDevelopmentPointType.Attribute);
+  devData.AddDevelopmentPoints(120, gamedataDevelopmentPointType.Primary);
+  devData.AddDevelopmentPoints(15, gamedataDevelopmentPointType.Espionage);
+
+  // 4) 义体容量补到 424 上限。每轮重算剩余空间，某一轮容量没涨就立刻停手，避免刷出多余奖励件
+  let statsSystem = GameInstance.GetStatsSystem(game);
+  let rounds = 0;
+  let capGain = 0;
+  let room: Int32 = 999;
+  while rounds < 40 {
+    let cur = statsSystem.GetStatValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatType.HumanityTotalMaxValue);
+    let gap = Cast<Int32>(424.0 - cur + 0.5);
+    if gap <= 1 { break; }
+    if rounds > 0 && gap >= room { break; }
+    room = gap;
+    if gap >= 8 {
+      ts.GiveItem(player, ItemID.FromTDBID(t"Items.CWCapacityPermaReward_Legendary"), 1);
+      capGain += 6;
+    } else if gap == 7 {
+      ts.GiveItem(player, ItemID.FromTDBID(t"Items.CWCapacityPermaReward_3_Rare"), 1);
+      ts.GiveItem(player, ItemID.FromTDBID(t"Items.CWCapacityPermaReward_4_Epic"), 1);
+      capGain += 7;
+    } else if gap == 6 {
+      ts.GiveItem(player, ItemID.FromTDBID(t"Items.CWCapacityPermaReward_Legendary"), 1);
+      capGain += 6;
+    } else if gap == 5 {
+      ts.GiveItem(player, ItemID.FromTDBID(t"Items.CWCapacityPermaReward_2_Uncommon"), 1);
+      ts.GiveItem(player, ItemID.FromTDBID(t"Items.CWCapacityPermaReward_3_Rare"), 1);
+      capGain += 5;
+    } else if gap == 4 {
+      ts.GiveItem(player, ItemID.FromTDBID(t"Items.CWCapacityPermaReward_4_Epic"), 1);
+      capGain += 4;
+    } else if gap == 3 {
+      ts.GiveItem(player, ItemID.FromTDBID(t"Items.CWCapacityPermaReward_3_Rare"), 1);
+      capGain += 3;
+    } else {
+      ts.GiveItem(player, ItemID.FromTDBID(t"Items.CWCapacityPermaReward_2_Uncommon"), 1);
+      capGain += 2;
+    }
+    rounds += 1;
+  }
+
+  // 5) 随机顶级改装部件（瞄具 / 枪口 / 按枪种插件，全部为传说档，已核过记录名存在）
+  let pool: array<String>;
+  ArrayPush(pool, "Items.w_att_scope_long_04_legendary");
+  ArrayPush(pool, "Items.w_att_scope_long_05_legendary");
+  ArrayPush(pool, "Items.w_att_scope_long_07_legendary");
+  ArrayPush(pool, "Items.w_att_scope_short_06_legendary");
+  ArrayPush(pool, "Items.w_att_scope_short_07_legendary");
+  ArrayPush(pool, "Items.w_att_scope_sniper_01_legendary");
+  ArrayPush(pool, "Items.w_att_scope_sniper_03_legendary");
+  ArrayPush(pool, "Items.w_muzzle_brake_01_legendary");
+  ArrayPush(pool, "Items.w_muzzle_brake_03_legendary");
+  ArrayPush(pool, "Items.w_muzzle_brake_09_legendary");
+  ArrayPush(pool, "Items.w_muzzle_brake_10_legendary");
+  ArrayPush(pool, "Items.HGMod1_Legendary");
+  ArrayPush(pool, "Items.HGMod2_Legendary");
+  ArrayPush(pool, "Items.HGMod3_Legendary");
+  ArrayPush(pool, "Items.ShotgunMod1_Legendary");
+  ArrayPush(pool, "Items.ShotgunMod2_Legendary");
+  ArrayPush(pool, "Items.ShotgunMod3_Legendary");
+  ArrayPush(pool, "Items.SmartMod1_Legendary");
+  ArrayPush(pool, "Items.SmartMod2_Legendary");
+  ArrayPush(pool, "Items.SmartMod3_Legendary");
+  ArrayPush(pool, "Items.TechMod1_Legendary");
+  ArrayPush(pool, "Items.TechMod2_Legendary");
+  ArrayPush(pool, "Items.TechMod3_Legendary");
+  ArrayPush(pool, "Items.PowerMod1_Legendary");
+  ArrayPush(pool, "Items.PowerMod2_Legendary");
+  ArrayPush(pool, "Items.PowerMod3_Legendary");
+  ArrayPush(pool, "Items.ARSMGLMGMod1_Legendary");
+  ArrayPush(pool, "Items.ARSMGLMGMod2_Legendary");
+  ArrayPush(pool, "Items.ARSMGLMGMod3_Legendary");
+  ArrayPush(pool, "Items.MeleeMod1_Legendary");
+  ArrayPush(pool, "Items.MeleeMod2_Legendary");
+  ArrayPush(pool, "Items.MeleeMod3_Legendary");
+
+  let mods: Int32 = 0;
+  let used: array<Int32>;
+  let attempt = 0;
+  while mods < 8 && attempt < 80 {
+    let idx: Int32 = RandRange(0, ArraySize(pool));
+    let dup = false;
+    let k = 0;
+    while k < ArraySize(used) {
+      if used[k] == idx { dup = true; }
+      k += 1;
+    }
+    if !dup {
+      ArrayPush(used, idx);
+      let tdb = TDBID.Create(pool[idx]);
+      if TDBID.IsValid(tdb) {
+        ts.GiveItem(player, ItemID.FromTDBID(tdb), 1);
+        mods += 1;
+      }
+    }
+    attempt += 1;
+  }
+
+  let detail: String = "等级/声望/技能已满 · 属性点+95 专长点+120 遗物点+15 · 义体容量+" + IntToString(capGain)
+    + " · 改装件+" + IntToString(mods) + "（义体槽未动：智能连接与黑墙接入仓原样保留）";
+  this.ShowItemGiveStatus(detail, "一键满配完成", "满配未生效");
 }
 
 // ---------------------
@@ -307,7 +442,7 @@ private func GetEnglishCheatString(key: CName) -> String {
     case n"CustomBtn2":         return "丽贝卡霰弹枪";
     case n"CustomBtn3":         return "智能武器套装";
     case n"CustomBtn4":         return "一键黑墙武器";
-    case n"CustomBtn5":         return "自定义按钮 5";
+    case n"CustomBtn5":         return "一键满配";
     // Input row
     case n"ClearInputBtn":      return "X";
     case n"GiveItemBtn":        return "给予物品";
